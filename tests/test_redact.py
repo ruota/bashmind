@@ -12,8 +12,17 @@ class RedactTests(unittest.TestCase):
         output = redact("tool --password hunter2")
         self.assertNotIn("hunter2", output)
 
-    def test_history_indices(self):
-        self.assertEqual(clean_history("  41  git status\n 42 ls", 5), ["git status", "ls"])
+    def test_quoted_secret_with_spaces(self):
+        output = redact('export token="one two three" && echo safe')
+        self.assertNotIn("one two three", output)
+        self.assertIn("echo safe", output)
+
+    def test_github_fine_grained_token(self):
+        output = redact("github_pat_abcdefghijklmnopqrstuvwxyz123456789")
+        self.assertNotIn("abcdefghijklmnopqrstuvwxyz", output)
+
+    def test_history_indices_and_duplicates(self):
+        self.assertEqual(clean_history("  41  git status\n 42 ls\n43 git status", 5), ["git status", "ls"])
 
 
 if __name__ == "__main__":
