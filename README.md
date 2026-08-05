@@ -1,63 +1,141 @@
 # BashMind
 
-BashMind porta un assistente GPT a bassa latenza dentro Bash.
+BashMind porta un assistente GPT a bassa latenza direttamente nella riga di comando di Bash.
+Premi una scorciatoia, descrivi ciò che vuoi fare e il comando proposto viene inserito nel
+buffer Readline **senza essere eseguito automaticamente**.
 
-- **Ctrl-G**: descrivi il comando in linguaggio naturale o completa la riga.
-- **Alt-G**: spiega la riga corrente.
-- **Ctrl-X Ctrl-G**: prova a correggere la riga corrente.
-- Il risultato viene **solo inserito** nel buffer Readline: non parte mai automaticamente.
-- Un daemon locale mantiene pronto il client OpenAI e riusa le connessioni.
-- Segreti comuni vengono rimossi da history e contesto prima della richiesta.
-- I comandi rischiosi ricevono un avviso locale indipendente dal modello.
+> Stato: **alpha utilizzabile**. Il progetto è pensato per Linux e per macOS con Bash 4 o
+> successivo. Dentro tmux e byobu funziona senza plugin aggiuntivi.
+
+## In breve
+
+| Scorciatoia | Azione |
+| --- | --- |
+| `Ctrl-G` | Genera un comando o completa la riga corrente |
+| `Alt-G` | Spiega la riga corrente |
+| `Ctrl-X Ctrl-G` | Corregge la riga oppure l'ultimo comando fallito |
+
+Esempio:
+
+```text
+$ <Ctrl-G>
+AI> mostra i cinque file più grandi modificati questa settimana
+```
+
+BashMind inserisce una proposta simile a questa:
+
+```bash
+find . -type f -mtime -7 -printf '%s %p\n' | sort -nr | head -n 5
+```
+
+A questo punto sei ancora dentro Readline: puoi modificare il comando, cancellarlo o premere
+`Invio` per eseguirlo.
+
+## Caratteristiche
+
+- daemon locale con socket Unix per mantenere pronto il client OpenAI e riusare le connessioni;
+- Responses API con output JSON strutturato;
+- modello predefinito `gpt-5.6-luna`, configurabile;
+- contesto limitato della sessione: directory, strumenti installati, Git, history ed exit status;
+- redazione locale di API key, token, password, credenziali URL e chiavi private;
+- classificazione locale del rischio per operazioni distruttive;
+- nessuna lettura del contenuto dei file e nessun invio dei valori delle variabili d'ambiente;
+- installazione e disinstallazione idempotenti;
+- test unitari, daemon, packaging, installer e test interattivi pseudo‑TTY.
 
 ## Requisiti
 
-- Linux o macOS con Bash e socket Unix.
-- Python 3.10 o successivo.
-- Una chiave API OpenAI in `OPENAI_API_KEY`.
+- Bash **4.0 o successivo**;
+- Python **3.10 o successivo**;
+- Linux oppure macOS con socket Unix;
+- una chiave per la [OpenAI API](https://platform.openai.com/api-keys).
 
-## Installazione rapida
+L'abbonamento ChatGPT non include automaticamente il consumo delle API. Su macOS il Bash di
+sistema è spesso troppo vecchio; installa una versione recente, per esempio con Homebrew, e
+avviala come shell interattiva.
+
+## Installazione
 
 ```bash
+git clone https://github.com/sheetstreetsound/bashmind.git
 cd bashmind
 ./install.sh
-export OPENAI_API_KEY='la-tua-chiave'
+```
+
+Poi configura la chiave nel tuo password manager o nella configurazione della shell:
+
+```bash
+export OPENAI_API_KEY='...'
+source ~/.bashrc
+bashmind doctor
+```
+
+L'installer crea un ambiente virtuale in `~/.local/share/bashmind`, collega gli eseguibili in
+`~/.local/bin` e aggiunge un blocco delimitato a `~/.bashrc`.
+
+### Installazione manuale con pip
+
+```bash
+python3 -m pip install --user .
+bashmind install
 source ~/.bashrc
 ```
 
-La chiave non viene salvata da BashMind. L’uso dell’API è fatturato separatamente da ChatGPT. Per renderla persistente, usa il tuo
-password manager, un keyring o un file protetto che esporta la variabile.
-
 ## Uso
 
-Premi `Ctrl-G` da una riga vuota e scrivi:
+### Generare un comando
+
+Da una riga vuota premi `Ctrl-G`:
 
 ```text
-mostra i cinque file più grandi in questa cartella
+AI> trova quale processo sta usando la porta 8080
 ```
 
-BashMind potrebbe inserire:
+### Richiesta inline
 
-```bash
-find . -maxdepth 1 -type f -printf '%s %p\n' | sort -nr | head -n 5
-```
-
-Puoi anche preparare la richiesta direttamente nella riga:
+Scrivi una richiesta con il prefisso `??` e premi `Ctrl-G`:
 
 ```text
-?? trova il processo che usa la porta 8080
+?? mostra i branch Git già uniti
 ```
 
-poi premere `Ctrl-G`.
+### Completare una riga
 
-Da CLI:
+Scrivi un comando parziale, premi `Ctrl-G` e poi premi semplicemente `Invio` alla richiesta
+`AI [...]`. BashMind usa la modalità `complete` e mantiene l'intenzione della riga corrente.
+
+### Correggere un errore
+
+```text
+$ git chekout main
+bash: ...
+$ <Ctrl-X Ctrl-G>
+```
+
+La scorciatoia usa l'ultimo comando registrato e il suo exit status anche quando la riga è
+vuota. Il comando corretto viene soltanto inserito.
+
+### Spiegare un comando
+
+Scrivi o richiama un comando e premi `Alt-G`. La spiegazione appare sopra il prompt senza
+modificare la riga.
+
+## CLI
 
 ```bash
-bashmind suggest -q "mostra i branch Git già uniti"
+bashmind suggest -q "mostra i processi che consumano più memoria"
+bashmind complete -q "find . -type"
 bashmind explain -c "find . -type f -mtime -7 -print"
 bashmind fix -c "git chekout main" --exit-code 1
 bashmind doctor
 bashmind daemon status
+bashmind config show
+```
+
+Per ottenere metadati strutturati:
+
+```bash
+bashmind suggest -q "mostra lo stato Git" --json
 ```
 
 ## Configurazione
@@ -67,7 +145,7 @@ bashmind config init
 bashmind config path
 ```
 
-File predefinito: `~/.config/bashmind/config.toml`.
+Il file predefinito è `~/.config/bashmind/config.toml` e viene creato con permessi `0600`.
 
 ```toml
 [bashmind]
@@ -81,48 +159,169 @@ include_history = true
 include_directory_listing = true
 include_git_context = true
 daemon_enabled = true
+# api_base = "https://api.openai.com/v1"
 ```
 
-Dopo aver cambiato il file, riavvia il daemon con `bashmind daemon stop`; si riavvierà automaticamente alla richiesta successiva.
+Variabili d'ambiente supportate:
 
-Il modello è configurabile anche temporaneamente:
+| Variabile | Significato |
+| --- | --- |
+| `OPENAI_API_KEY` | chiave API |
+| `OPENAI_BASE_URL` | endpoint OpenAI compatibile |
+| `BASHMIND_MODEL` | override temporaneo del modello |
+| `BASHMIND_REASONING_EFFORT` | `none`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `BASHMIND_TIMEOUT` | timeout della richiesta |
+| `BASHMIND_DAEMON` | abilita o disabilita il daemon |
+| `BASHMIND_HISTORY_LINES` | numero di righe di history incluse |
+
+Dopo una modifica alla configurazione, riavvia il daemon:
 
 ```bash
-BASHMIND_MODEL=gpt-5-mini bashmind suggest -q "..."
+bashmind daemon stop
 ```
 
-## Perché non usa la Realtime API
+Si riavvierà automaticamente alla richiesta successiva.
 
-Per inserire un comando serve comunque una risposta testuale completa e valida.
-BashMind riduce la latenza con un modello rapido, output molto corto, reasoning
-minimo e un daemon persistente. La Realtime API diventa utile soprattutto per
-un'interfaccia vocale o una sessione WebSocket continua.
+## Come viene ridotta la latenza
 
-## Privacy
+```text
+Bash / Readline
+      │ Ctrl-G
+      ▼
+CLI leggera ── socket Unix ── daemon persistente ── OpenAI Responses API
+      │
+      └── contesto locale limitato e redatto
+```
+
+Il daemon evita di importare Python e inizializzare il client a ogni pressione. Inoltre
+BashMind usa output molto corto, reasoning `none` per impostazione predefinita e una risposta
+JSON vincolata. La latenza totale dipende comunque dalla rete, dal modello, dal carico del
+servizio e dal piano API.
+
+La Realtime API non è necessaria per questo flusso: il risultato deve essere una singola riga
+completa prima di poterla inserire in Readline. Rimane una possibile evoluzione per input
+vocale o streaming visivo.
+
+## Privacy e sicurezza
 
 Per impostazione predefinita possono essere inviati:
 
-- richiesta e riga corrente;
-- directory corrente e un elenco limitato di nomi presenti;
-- branch/stato Git;
-- una piccola porzione della history, dopo redazione locale.
+- la richiesta e la riga corrente;
+- il percorso della directory corrente e un elenco limitato di nomi;
+- branch, stato e nomi dei remote Git;
+- una porzione limitata della history;
+- exit status e strumenti disponibili.
 
-Non vengono inviati valori delle variabili d'ambiente o contenuti dei file.
-Disattiva le sezioni non desiderate nel file di configurazione.
+Non vengono inviati contenuti dei file né valori delle variabili d'ambiente. Prima della
+richiesta, BashMind rimuove pattern comuni di segreti. La redazione è una difesa euristica,
+non una garanzia assoluta: disabilita history o directory listing quando lavori con dati
+sensibili.
 
-## Sviluppo e test
+Comandi con pattern come `sudo`, `rm -rf`, `mkfs`, `curl | sh`, `git reset --hard`,
+`kubectl delete` o `terraform destroy` ricevono un avviso locale. Questa classificazione non
+è un sandbox e può produrre falsi positivi o falsi negativi.
+
+Consulta [SECURITY.md](SECURITY.md) per il modello di sicurezza completo.
+
+## tmux e byobu
+
+Non serve un plugin dedicato. BashMind si integra con Readline, quindi continua a funzionare
+all'interno di tmux e byobu. Se `Ctrl-G` è già intercettato dalla configurazione del
+multiplexer, cambia il binding generato da `bashmind init bash` oppure libera la combinazione.
+
+## Risoluzione dei problemi
+
+### `bashmind: command not found`
+
+Aggiungi `~/.local/bin` al `PATH`:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+### La scorciatoia non risponde
+
+```bash
+bash --version
+bind -X | grep bashmind
+bashmind doctor
+```
+
+Controlla che la shell corrente sia Bash 4+ e che `~/.bashrc` venga realmente caricato.
+
+### Il daemon non parte
+
+```bash
+bashmind daemon stop
+bashmind daemon start
+cat ~/.cache/bashmind/bashmind.log
+```
+
+Quando `XDG_RUNTIME_DIR` è disponibile, socket, PID e log vengono creati lì invece che nella
+cache utente.
+
+### Il modello non esiste per il mio account
+
+Scegli un modello disponibile:
+
+```bash
+BASHMIND_MODEL='gpt-5.6-terra' bashmind suggest -q "pwd"
+```
+
+oppure modifica `config.toml`.
+
+## Disinstallazione
+
+```bash
+./uninstall.sh
+```
+
+La configurazione in `~/.config/bashmind` viene conservata intenzionalmente.
+
+## Sviluppo
 
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-pip install -e .
+python -m pip install -e '.[dev]'
 make check
 ```
 
-I test non chiamano l'API.
+Target principali:
+
+```bash
+make test          # unit e pseudo-TTY
+make check         # test, compileall e sintassi Bash
+make package       # crea il wheel
+make smoke-install # installazione/disinstallazione in HOME temporanea
+```
+
+I test non fanno richieste reali all'API. Il test pseudo‑TTY verifica esplicitamente che il
+comando sia inserito ma non eseguito e che la correzione recuperi comando ed exit status
+corretti.
 
 ## Limiti attuali
 
-- Bash/Readline soltanto; tmux e byobu funzionano perché ospitano Bash, senza plugin dedicato.
-- La correzione usa comando ed exit status, non cattura automaticamente tutto `stderr`.
-- Il controllo del rischio è euristico e non sostituisce la revisione umana.
+- solo Bash/Readline;
+- niente cattura automatica completa di `stderr`;
+- nessuna ricerca semantica persistente nella history;
+- redazione e classificazione del rischio euristiche;
+- nessuna garanzia che il comando generato sia corretto o sicuro.
+
+## Roadmap
+
+- cattura opzionale e limitata dell'ultimo `stderr`;
+- ricerca semantica locale nella history;
+- suggerimenti ghost text non bloccanti;
+- adapter Zsh e Fish;
+- policy configurabili per bloccare categorie di comandi;
+- benchmark di latenza con diversi modelli.
+
+## Contribuire
+
+Leggi [CONTRIBUTING.md](CONTRIBUTING.md). Bug e proposte dovrebbero includere versione di
+Bash, sistema operativo, versione Python e output redatto di `bashmind doctor`.
+
+## Licenza
+
+[MIT](LICENSE)
