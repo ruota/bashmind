@@ -7,8 +7,26 @@ VENV="$DATA_DIR/venv"
 BIN_DIR=${HOME}/.local/bin
 
 command -v python3 >/dev/null 2>&1 || { echo "python3 non trovato" >&2; exit 1; }
-python3 -m venv "$VENV"
-"$VENV/bin/python" -m pip install "$ROOT_DIR"
+
+venv_args=()
+if [[ ${BASHMIND_VENV_SYSTEM_SITE_PACKAGES:-0} == 1 ]]; then
+    venv_args+=(--system-site-packages)
+fi
+python3 -m venv "${venv_args[@]}" "$VENV"
+
+pip_args=()
+install_target=$ROOT_DIR
+if [[ ${BASHMIND_INSTALL_NO_DEPS:-0} == 1 ]]; then
+    pip_args+=(--no-deps --no-build-isolation)
+    shopt -s nullglob
+    wheels=("$ROOT_DIR"/dist/bashmind_ai-*.whl)
+    shopt -u nullglob
+    if (( ${#wheels[@]} > 0 )); then
+        install_target=${wheels[-1]}
+    fi
+fi
+"$VENV/bin/python" -m pip install --upgrade "${pip_args[@]}" "$install_target"
+
 mkdir -p "$BIN_DIR"
 ln -sf "$VENV/bin/bashmind" "$BIN_DIR/bashmind"
 ln -sf "$VENV/bin/bashmindd" "$BIN_DIR/bashmindd"

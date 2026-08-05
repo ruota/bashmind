@@ -2,20 +2,22 @@ from __future__ import annotations
 
 import re
 
+_SECRET_VALUE = r'''(?:'[^']*'|"[^"]*"|[^\s;&|]+)'''
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bsk-[A-Za-z0-9_-]{12,}\b"), "[REDACTED_OPENAI_KEY]"),
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "[REDACTED_GITHUB_TOKEN]"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
     (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{12,}"), "Bearer [REDACTED]"),
     (re.compile(r"(?i)(https?://)([^\s/@:]+):([^\s/@]+)@"), r"\1[REDACTED]:[REDACTED]@"),
     (
         re.compile(
-            r"(?i)(\b(?:password|passwd|pwd|token|secret|api[_-]?key|access[_-]?key)\b\s*[=:]\s*)([^\s;&|]+)"
+            rf"(?i)(\b(?:export\s+)?(?:password|passwd|pwd|token|secret|api[_-]?key|access[_-]?key)\b\s*[=:]\s*)({_SECRET_VALUE})"
         ),
         r"\1[REDACTED]",
     ),
     (
-        re.compile(r"(?i)(--(?:password|passwd|token|secret|api-key)(?:=|\s+))([^\s;&|]+)"),
+        re.compile(rf"(?i)(--(?:password|passwd|token|secret|api-key)(?:=|\s+))({_SECRET_VALUE})"),
         r"\1[REDACTED]",
     ),
 ]

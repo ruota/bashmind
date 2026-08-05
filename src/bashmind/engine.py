@@ -42,6 +42,21 @@ Rules:
 - If the request cannot be translated safely, return an empty command and a concise explanation.
 """
 
+_SUGGESTION_FORMAT: dict[str, Any] = {
+    "type": "json_schema",
+    "name": "bashmind_suggestion",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "properties": {
+            "command": {"type": "string"},
+            "explanation": {"type": "string"},
+        },
+        "required": ["command", "explanation"],
+        "additionalProperties": False,
+    },
+}
+
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -93,6 +108,26 @@ class Engine:
                 return value
         raise ValueError("Il modello non ha restituito JSON valido")
 
+    @staticmethod
+    def _create_response(client: Any, params: dict[str, Any]):
+        current = dict(params)
+        for _attempt in range(3):
+            try:
+                return client.responses.create(**current)
+            except Exception as exc:
+                # OpenAI-compatible endpoints may not implement every Responses option.
+                message = str(exc).lower()
+                changed = False
+                if "reasoning" in message and "reasoning" in current:
+                    current.pop("reasoning", None)
+                    changed = True
+                if any(term in message for term in ("json_schema", "text.format", "unknown parameter: 'text'")) and "text" in current:
+                    current.pop("text", None)
+                    changed = True
+                if not changed:
+                    raise
+        raise RuntimeError("Endpoint incompatibile con i parametri Responses API")
+
     def request(self, action: str, query: str, context: dict[str, Any]) -> Suggestion:
         action_instruction = _ACTIONS.get(action)
         if not action_instruction:
@@ -112,20 +147,13 @@ class Engine:
             "input": json.dumps(user_payload, ensure_ascii=False, separators=(",", ":")),
             "max_output_tokens": self.cfg.max_output_tokens,
             "store": False,
+            "text": {"format": _SUGGESTION_FORMAT},
         }
         if self.cfg.reasoning_effort:
             params["reasoning"] = {"effort": self.cfg.reasoning_effort}
 
         client = self._get_client()
-        try:
-            response = client.responses.create(**params)
-        except Exception as exc:
-            # Some custom OpenAI-compatible endpoints do not accept GPT reasoning options.
-            if "reasoning" in str(exc).lower() and "reasoning" in params:
-                params.pop("reasoning", None)
-                response = client.responses.create(**params)
-            else:
-                raise
+        response = self._create_response(client, params)
 
         payload = self._parse_json(response.output_text)
         command = _clean_model_text(str(payload.get("command", "")), 8192).strip()
@@ -161,12 +189,5 @@ Return plain text only, at most 6 short lines."""
         if self.cfg.reasoning_effort:
             params["reasoning"] = {"effort": self.cfg.reasoning_effort}
         client = self._get_client()
-        try:
-            response = client.responses.create(**params)
-        except Exception as exc:
-            if "reasoning" in str(exc).lower() and "reasoning" in params:
-                params.pop("reasoning", None)
-                response = client.responses.create(**params)
-            else:
-                raise
+        response = self._create_response(client, params)
         return _clean_model_text(response.output_text, 4000).strip()

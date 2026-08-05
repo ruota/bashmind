@@ -22,7 +22,7 @@ from .config import (
     socket_path,
 )
 from .context import collect_context
-from .engine import Engine, Suggestion
+from .engine import Engine
 from .protocol import DaemonUnavailable, send_request
 from .shell import BASH_INIT
 
@@ -67,10 +67,15 @@ def _start_daemon() -> bool:
         return False
     finally:
         log_file.close()
-    deadline = time.monotonic() + 2.0
+    deadline = time.monotonic() + 2.5
     while time.monotonic() < deadline:
         if sock.exists():
-            return True
+            try:
+                pong = send_request(sock, {"action": "ping"}, 0.25)
+                if pong.get("pong"):
+                    return True
+            except Exception:
+                pass
         time.sleep(0.04)
     return False
 
@@ -171,6 +176,24 @@ def _explain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _daemon_ping(timeout: float = 0.8) -> bool:
+    try:
+        result = send_request(socket_path(), {"action": "ping"}, timeout)
+        return bool(result.get("ok") and result.get("pong"))
+    except Exception:
+        return False
+
+
+def _remove_stale_daemon_files() -> None:
+    for path in (socket_path(), pid_path()):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            pass
+
+
 def _daemon_command(args: argparse.Namespace) -> int:
     if args.daemon_action == "start":
         if _start_daemon():
@@ -179,25 +202,32 @@ def _daemon_command(args: argparse.Namespace) -> int:
         _error(f"impossibile avviare il daemon; controlla {log_path()}")
         return 1
     if args.daemon_action == "status":
-        try:
-            result = send_request(socket_path(), {"action": "ping"}, 0.8)
-            if result.get("ok"):
-                print(f"attivo (pid {pid_path().read_text().strip() if pid_path().exists() else '?'})")
-                return 0
-        except Exception:
-            pass
+        if _daemon_ping():
+            print(f"attivo (pid {pid_path().read_text().strip() if pid_path().exists() else '?'})")
+            return 0
         print("non attivo")
         return 1
     if args.daemon_action == "stop":
+        # Never signal a PID from a stale file: first prove that our Unix socket answers.
+        if not _daemon_ping():
+            _remove_stale_daemon_files()
+            print("daemon non attivo")
+            return 0
         try:
             pid = int(pid_path().read_text(encoding="ascii").strip())
             os.kill(pid, signal.SIGTERM)
         except (FileNotFoundError, ValueError, ProcessLookupError):
+            _remove_stale_daemon_files()
             print("daemon non attivo")
             return 0
         except PermissionError as exc:
             _error(str(exc))
             return 1
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            if not pid_path().exists() and not socket_path().exists():
+                break
+            time.sleep(0.05)
         print("daemon arrestato")
         return 0
     return 2
@@ -239,11 +269,24 @@ def _uninstall(args: argparse.Namespace) -> int:
     return 0
 
 
+def _bash_major_version() -> int:
+    bash = shutil.which("bash")
+    if not bash:
+        return 0
+    try:
+        output = subprocess.check_output([bash, "-c", "printf %s \"$BASH_VERSINFO\""], text=True, timeout=1)
+        return int(output.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+
+
 def _doctor(_args: argparse.Namespace) -> int:
     cfg = load_config()
+    bash_major = _bash_major_version()
     checks = [
         ("Python >= 3.10", sys.version_info >= (3, 10), sys.version.split()[0]),
         ("Bash disponibile", shutil.which("bash") is not None, shutil.which("bash") or "non trovato"),
+        ("Bash >= 4", bash_major >= 4, str(bash_major) if bash_major else "non rilevato"),
         ("OPENAI_API_KEY", bool(os.environ.get("OPENAI_API_KEY")), "impostata" if os.environ.get("OPENAI_API_KEY") else "mancante"),
         ("Modello", True, cfg.model),
         ("Config", True, str(config_path())),

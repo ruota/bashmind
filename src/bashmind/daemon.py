@@ -21,7 +21,6 @@ class _State:
     def __init__(self) -> None:
         self.cfg = load_config()
         self.engine = Engine(self.cfg)
-        self.lock = threading.Lock()
 
 
 _STATE = _State()

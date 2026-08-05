@@ -8,7 +8,7 @@ from typing import Any
 try:
     import tomllib
 except ModuleNotFoundError:  # pragma: no cover - Python 3.10 only
-    tomllib = None  # type: ignore[assignment]
+    import tomli as tomllib  # type: ignore[no-redef]
 
 
 @dataclasses.dataclass(slots=True)
@@ -85,7 +85,7 @@ def _coerce(current: Any, new: Any) -> Any:
 def load_config() -> Config:
     cfg = Config()
     path = config_path()
-    if path.exists() and tomllib is not None:
+    if path.exists():
         with path.open("rb") as fh:
             data = tomllib.load(fh)
         section = data.get("bashmind", data)
@@ -105,6 +105,15 @@ def load_config() -> Config:
     for env_name, field_name in env_map.items():
         if env_name in os.environ:
             setattr(cfg, field_name, _coerce(getattr(cfg, field_name), os.environ[env_name]))
+    # Keep malformed or extreme values from making the shell widget unusable.
+    cfg.model = cfg.model.strip() or "gpt-5.6-luna"
+    cfg.reasoning_effort = cfg.reasoning_effort.strip().lower()
+    if cfg.reasoning_effort not in {"", "none", "low", "medium", "high", "xhigh", "max"}:
+        raise ValueError(f"reasoning_effort non valido: {cfg.reasoning_effort}")
+    cfg.timeout_seconds = min(max(cfg.timeout_seconds, 1.0), 120.0)
+    cfg.max_output_tokens = min(max(cfg.max_output_tokens, 64), 2048)
+    cfg.history_lines = min(max(cfg.history_lines, 0), 100)
+    cfg.directory_entries = min(max(cfg.directory_entries, 0), 250)
     return cfg
 
 

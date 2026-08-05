@@ -76,7 +76,7 @@ def _git_context(cwd: Path) -> dict[str, Any] | None:
     changed = [] if porcelain is None else porcelain.splitlines()[:20]
     remotes = _run(["git", "remote"], cwd)
     return {
-        "root": root,
+        "root": redact(root),
         "branch": branch,
         "changed_files": [redact(line) for line in changed],
         "remotes": [] if not remotes else remotes.splitlines()[:10],
@@ -100,7 +100,7 @@ def collect_context(
             "machine": platform.machine(),
         },
         "shell": os.environ.get("SHELL", "bash"),
-        "cwd": str(current_dir),
+        "cwd": redact(str(current_dir)),
         "current_line": redact(current_line)[:12000],
         "cursor_position": point,
         "last_exit_code": last_exit_code,

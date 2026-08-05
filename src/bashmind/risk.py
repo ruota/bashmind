@@ -10,15 +10,18 @@ class RiskAssessment:
     reasons: tuple[str, ...]
 
 
+# Covers combined flags (-rf), split flags (-r -f), and long flags.
+_RM_RECURSIVE_FORCE = r"\brm\b(?=[^\n]*(?:-[A-Za-z]*r|--recursive))(?=[^\n]*(?:-[A-Za-z]*f|--force))[^\n]*"
+
 _RULES: list[tuple[str, str, re.Pattern[str]]] = [
     ("critical", "scrittura diretta su un dispositivo a blocchi", re.compile(r"(?:^|[;&|]\s*)dd\s+[^\n]*\bof=/dev/(?:sd|nvme|vd)")),
     ("critical", "formattazione di filesystem", re.compile(r"\bmkfs(?:\.[a-z0-9]+)?\b", re.I)),
-    ("critical", "cancellazione ricorsiva della radice", re.compile(r"\brm\s+[^\n]*(?:-rf|-fr)[^\n]*(?:\s/\s*$|\s/\*)")),
+    ("critical", "cancellazione ricorsiva della radice", re.compile(_RM_RECURSIVE_FORCE + r"(?:\s--)?\s+/(?:\s|$|\*)")),
     ("critical", "fork bomb", re.compile(r":\(\)\s*\{\s*:\|:&\s*;\s*\}\s*;\s*:")),
     ("critical", "distruzione dell'infrastruttura", re.compile(r"\bterraform\s+destroy\b", re.I)),
     ("critical", "eliminazione di un namespace Kubernetes", re.compile(r"\bkubectl\s+delete\s+(?:namespace|ns)\b", re.I)),
     ("high", "comando eseguito con privilegi elevati", re.compile(r"(?:^|[;&|]\s*)sudo\b")),
-    ("high", "cancellazione ricorsiva forzata", re.compile(r"\brm\s+[^\n]*(?:-rf|-fr)\b")),
+    ("high", "cancellazione ricorsiva forzata", re.compile(_RM_RECURSIVE_FORCE)),
     ("high", "script remoto inviato direttamente a una shell", re.compile(r"\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z|fi)?sh\b", re.I)),
     ("high", "reset Git distruttivo", re.compile(r"\bgit\s+reset\s+--hard\b", re.I)),
     ("high", "pulizia Git distruttiva", re.compile(r"\bgit\s+clean\s+[^\n]*(?:-f|--force)", re.I)),

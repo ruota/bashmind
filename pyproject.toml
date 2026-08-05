@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bashmind-ai"
-version = "0.1.0"
+version = "0.2.0"
 description = "Low-latency AI command suggestions inside Bash with a safe Ctrl-G workflow."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "BashMind contributors" }]
 dependencies = [
-  "openai>=1.68.0",
+  "openai>=2.0.0,<3",
+  "tomli>=2.0.1; python_version < '3.11'",
 ]
 keywords = ["bash", "terminal", "shell", "openai", "ai", "readline"]
 classifiers = [
@@ -21,9 +22,29 @@ classifiers = [
   "License :: OSI Approved :: MIT License",
   "Operating System :: POSIX",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: System :: Shells",
+]
+
+[project.urls]
+Homepage = "https://github.com/sheetstreetsound/bashmind"
+Issues = "https://github.com/sheetstreetsound/bashmind/issues"
+
+[project.optional-dependencies]
+dev = [
+  "pexpect>=4.9",
 ]
 
 [project.scripts]
 bashmind = "bashmind.cli:main"
 bashmindd = "bashmind.daemon:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bashmind = ["py.typed"]
