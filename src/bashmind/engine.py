@@ -9,6 +9,7 @@ from typing import Any
 from .config import Config
 from .redact import redact
 from .risk import RiskAssessment, assess
+from .validate import clean_command, injection_reason, is_valid_syntax
 
 
 @dataclasses.dataclass(slots=True)
@@ -149,7 +150,7 @@ class Engine:
             "store": False,
             "text": {"format": _SUGGESTION_FORMAT},
         }
-        if self.cfg.reasoning_effort:
+        if self.cfg.reasoning_effort and self.cfg.reasoning_effort != "none":
             params["reasoning"] = {"effort": self.cfg.reasoning_effort}
 
         client = self._get_client()
@@ -158,12 +159,15 @@ class Engine:
         payload = self._parse_json(response.output_text)
         command = _clean_model_text(str(payload.get("command", "")), 8192).strip()
         explanation = _clean_model_text(str(payload.get("explanation", "")), 1000).strip()
-        if "\n" in command:
-            command = " && ".join(part.strip() for part in command.splitlines() if part.strip())
-        if command.startswith("$ "):
-            command = command[2:].lstrip()
+        command = clean_command(command)
         if not command:
             raise ValueError(explanation or "Nessun comando generato")
+
+        injection = injection_reason(command)
+        if injection:
+            raise ValueError(f"Comando rifiutato: possibile iniezione ({injection})")
+        if not is_valid_syntax(command):
+            raise ValueError("Comando rifiutato: sintassi Bash non valida")
         return Suggestion(
             command=command,
             explanation=explanation,
@@ -183,10 +187,10 @@ Return plain text only, at most 6 short lines."""
             "model": self.cfg.model,
             "instructions": instructions,
             "input": json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-            "max_output_tokens": 280,
+            "max_output_tokens": max(self.cfg.max_output_tokens, 1200),
             "store": False,
         }
-        if self.cfg.reasoning_effort:
+        if self.cfg.reasoning_effort and self.cfg.reasoning_effort != "none":
             params["reasoning"] = {"effort": self.cfg.reasoning_effort}
         client = self._get_client()
         response = self._create_response(client, params)

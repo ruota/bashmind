@@ -15,7 +15,7 @@ class ConfigTests(unittest.TestCase):
             path = ensure_default_config()
             self.assertEqual(path, Path(tmp) / ".config/bashmind/config.toml")
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-            self.assertEqual(load_config().model, "gpt-5.6-luna")
+            self.assertEqual(load_config().model, "gpt-5-nano")
 
     def test_environment_overrides_and_clamps_values(self):
         env = {

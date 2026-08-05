@@ -1,10 +1,9 @@
-# Contribuire a BashMind
+# Contributing to BashMind
 
-Grazie per l'interesse. BashMind modifica direttamente l'esperienza della shell, quindi le
-modifiche devono privilegiare sicurezza, prevedibilità e compatibilità con configurazioni
-Bash esistenti.
+Thanks for your interest. BashMind changes the shell experience directly, so changes must
+prioritize safety, predictability, and compatibility with existing Bash configurations.
 
-## Ambiente di sviluppo
+## Development environment
 
 ```bash
 python3 -m venv .venv
@@ -13,29 +12,29 @@ python -m pip install -e '.[dev]'
 make check
 ```
 
-## Regole per le modifiche
+## Rules for changes
 
-- Il modello non deve mai eseguire comandi direttamente.
-- Il risultato deve essere inserito nel buffer Readline e richiedere un Invio esplicito.
-- Nuovo contesto inviato all'API deve essere documentato e disattivabile.
-- Nuovi pattern sensibili richiedono test di redazione.
-- Nuove operazioni distruttive richiedono test di classificazione del rischio.
-- Gli hook Bash devono preservare `PROMPT_COMMAND`, exit status e configurazioni preesistenti.
-- Evita dipendenze runtime non necessarie.
+- The model must never execute commands directly.
+- The result must be inserted into the Readline buffer and require an explicit `Enter`.
+- New context sent to the API must be documented and disableable.
+- New sensitive patterns require redaction tests.
+- New destructive operations require risk-classification tests.
+- Bash hooks must preserve `PROMPT_COMMAND`, exit status and pre-existing configurations.
+- Avoid unnecessary runtime dependencies.
 
-## Test
+## Tests
 
-Aggiungi almeno un test che fallisce prima della correzione. Per modifiche ai keybinding o
-agli hook usa un test pseudo‑TTY in `tests/test_shell_integration.py`.
+Add at least one test that fails before your fix. For keybinding or hook changes use a
+pseudo-TTY test in `tests/test_shell_integration.py`.
 
-I test non devono usare una vera chiave OpenAI né consumare API.
+Tests must not use a real OpenAI key or consume API resources.
 
-## Commit
+## Commits
 
-Preferisci commit piccoli e descrittivi, in forma imperativa. Non includere segreti, log non
-redatti, ambienti virtuali o artefatti di build.
+Prefer small, descriptive commits in the imperative mood. Do not include secrets,
+unredacted logs, virtual environments, or build artifacts.
 
-## Segnalazioni di sicurezza
+## Security reports
 
-Non pubblicare credenziali o exploit funzionanti in una issue pubblica. Segui le indicazioni
-in [SECURITY.md](SECURITY.md).
+Do not publish credentials or working exploits in a public issue. Follow the guidance in
+[SECURITY.md](SECURITY.md).

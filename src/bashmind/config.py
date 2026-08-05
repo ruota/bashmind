@@ -13,10 +13,10 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 only
 
 @dataclasses.dataclass(slots=True)
 class Config:
-    model: str = "gpt-5.6-luna"
-    reasoning_effort: str = "none"
+    model: str = "gpt-5-nano"
+    reasoning_effort: str = "minimal"
     timeout_seconds: float = 15.0
-    max_output_tokens: int = 220
+    max_output_tokens: int = 1024
     history_lines: int = 12
     directory_entries: int = 35
     include_history: bool = True
@@ -106,9 +106,9 @@ def load_config() -> Config:
         if env_name in os.environ:
             setattr(cfg, field_name, _coerce(getattr(cfg, field_name), os.environ[env_name]))
     # Keep malformed or extreme values from making the shell widget unusable.
-    cfg.model = cfg.model.strip() or "gpt-5.6-luna"
+    cfg.model = cfg.model.strip() or "gpt-5-nano"
     cfg.reasoning_effort = cfg.reasoning_effort.strip().lower()
-    if cfg.reasoning_effort not in {"", "none", "low", "medium", "high", "xhigh", "max"}:
+    if cfg.reasoning_effort not in {"", "none", "minimal", "low", "medium", "high", "xhigh", "max"}:
         raise ValueError(f"reasoning_effort non valido: {cfg.reasoning_effort}")
     cfg.timeout_seconds = min(max(cfg.timeout_seconds, 1.0), 120.0)
     cfg.max_output_tokens = min(max(cfg.max_output_tokens, 64), 2048)
@@ -118,7 +118,7 @@ def load_config() -> Config:
 
 
 def default_config_text() -> str:
-    return """# BashMind configuration\n[bashmind]\nmodel = \"gpt-5.6-luna\"\nreasoning_effort = \"none\"\ntimeout_seconds = 15.0\nmax_output_tokens = 220\nhistory_lines = 12\ndirectory_entries = 35\ninclude_history = true\ninclude_directory_listing = true\ninclude_git_context = true\ndaemon_enabled = true\n# api_base = \"https://api.openai.com/v1\"\n"""
+    return """# BashMind configuration\n[bashmind]\nmodel = \"gpt-5-nano\"\nreasoning_effort = \"minimal\"\ntimeout_seconds = 15.0\nmax_output_tokens = 1024\nhistory_lines = 12\ndirectory_entries = 35\ninclude_history = true\ninclude_directory_listing = true\ninclude_git_context = true\ndaemon_enabled = true\n# api_base = \"https://api.openai.com/v1\"\n"""
 
 
 def ensure_default_config(force: bool = False) -> Path:

@@ -29,20 +29,20 @@ class _FakeClient:
 
 class RequestTests(unittest.TestCase):
     def test_request_uses_responses_api_and_structured_output(self):
-        engine = Engine(Config(model="fake", reasoning_effort="none"))
+        engine = Engine(Config(model="fake", reasoning_effort="minimal"))
         client = _FakeClient()
         engine._client = client
         suggestion = engine.request("suggest", "mostra stato git", {"cwd": "/tmp"})
         params = client.responses.calls[0]
         self.assertEqual(suggestion.command, "git status")
         self.assertEqual(params["model"], "fake")
-        self.assertEqual(params["reasoning"], {"effort": "none"})
+        self.assertEqual(params["reasoning"], {"effort": "minimal"})
         self.assertEqual(params["text"]["format"]["type"], "json_schema")
         self.assertTrue(params["text"]["format"]["strict"])
         self.assertFalse(params["store"])
 
     def test_query_is_redacted(self):
-        engine = Engine(Config(model="fake", reasoning_effort="none"))
+        engine = Engine(Config(model="fake", reasoning_effort="minimal"))
         client = _FakeClient()
         engine._client = client
         engine.request("suggest", "usa sk-abcdefghijklmnopqrstuv", {})
@@ -50,7 +50,7 @@ class RequestTests(unittest.TestCase):
         self.assertNotIn("abcdefghijkl", sent)
 
     def test_custom_endpoint_falls_back_without_structured_output(self):
-        engine = Engine(Config(model="fake", reasoning_effort="none"))
+        engine = Engine(Config(model="fake", reasoning_effort="minimal"))
         client = _FakeClient("Unknown parameter: 'text.format' json_schema")
         engine._client = client
         engine.request("suggest", "pwd", {})
@@ -82,7 +82,7 @@ class RequestTests(unittest.TestCase):
 
         client = _FakeClient()
         client.responses = SequentialResponses()
-        engine = Engine(Config(model="fake", reasoning_effort="none"))
+        engine = Engine(Config(model="fake", reasoning_effort="minimal"))
         engine._client = client
         engine.request("suggest", "pwd", {})
         self.assertEqual(len(client.responses.calls), 3)

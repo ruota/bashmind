@@ -1,6 +1,9 @@
-.PHONY: test check package smoke-install benchmark clean install-dev
+.PHONY: test check package smoke-install benchmark clean install-dev preflight
 
-test:
+preflight:
+	@PYTHONPATH=src python3 -c "import pexpect" 2>/dev/null || { echo "ERROR: 'pexpect' is not installed: run 'make install-dev' to install dev deps (otherwise the shell integration tests are silently skipped)."; exit 1; }
+
+test: preflight
 	PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 check: test
