@@ -1,52 +1,53 @@
-# Architettura
+# Architecture
 
-## Componenti
+## Components
 
-1. **Widget Readline** — raccoglie richiesta, riga, posizione del cursore, history limitata e
-   ultimo exit status.
-2. **CLI** — carica la configurazione, raccoglie il contesto e parla con il daemon.
-3. **Daemon Unix** — mantiene un `OpenAI` client persistente e gestisce richieste concorrenti.
-4. **Engine** — costruisce il payload Responses API, applica Structured Outputs e normalizza
-   il risultato.
-5. **Safety layer locale** — redige il contesto e classifica il comando restituito.
+1. **Readline widget** — collects the request, current line, cursor position, a bounded
+   history and the last exit status.
+2. **CLI** — loads the configuration, gathers the context and talks to the daemon.
+3. **Unix daemon** — keeps a persistent `OpenAI` client and handles concurrent requests.
+4. **Engine** — builds the Responses API payload, applies Structured Outputs and
+   normalizes the result.
+5. **Local safety layer** — redacts the context and classifies the returned command.
 
-## Protocollo locale
+## Local protocol
 
-Il client apre un socket Unix, invia un oggetto JSON terminato da newline e legge una sola
-risposta JSON terminata da newline. Messaggi oltre 1 MiB vengono rifiutati. La directory del
-runtime è `0700` e il socket è `0600`.
+The client opens a Unix socket, sends a newline-terminated JSON object and reads a single
+newline-terminated JSON response. Messages over 1 MiB are rejected. The runtime directory
+is `0700` and the socket is `0600`.
 
-## Flusso
+## Flow
 
 ```text
 keypress
-  -> funzione bind -x
+  -> bind -x function
   -> bashmind CLI
-  -> raccolta contesto
-  -> socket Unix
+  -> context collection
+  -> Unix socket
   -> daemon / Engine
   -> OpenAI Responses API
-  -> parse JSON + risk assessment
-  -> stdout: solo comando
+  -> JSON parse + risk assessment
+  -> stdout: command only
   -> READLINE_LINE
 ```
 
-Metadati e avvisi vanno su `stderr`, così `stdout` rimane adatto all'inserimento nel buffer.
+Metadata and warnings go to `stderr`, so `stdout` stays suitable for insertion into the
+buffer.
 
-## Scelte
+## Choices
 
-### Daemon invece di un processo per richiesta
+### Daemon instead of a per-request process
 
-L'import del client, la configurazione TLS e il connection pooling hanno un costo percepibile
-in uno shortcut interattivo. Il daemon mantiene questi oggetti vivi senza modificare tmux o
-il terminal emulator.
+The client import, TLS configuration, and connection pooling have a noticeable cost in an
+interactive shortcut. The daemon keeps these objects alive without modifying tmux or the
+terminal emulator.
 
-### Nessuna esecuzione automatica
+### No automatic execution
 
-La UI mantiene due azioni separate: generare e poi eseguire. Anche i comandi a rischio basso
-richiedono l'Invio dell'utente.
+The UI keeps two separate actions: generate and then run. Even low-risk commands require
+an explicit `Enter` from the user.
 
-### Contesto limitato
+### Bounded context
 
-I nomi dei file e la history aiutano il modello ma aumentano il rischio privacy. Per questo
-sono limitati, redatti, documentati e disattivabili.
+File names and history help the model but increase privacy risk. That is why they are
+bounded, redacted, documented and disableable.

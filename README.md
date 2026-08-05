@@ -1,60 +1,62 @@
 # BashMind
 
-BashMind porta un assistente GPT a bassa latenza direttamente nella riga di comando di Bash.
-Premi una scorciatoia, descrivi ciò che vuoi fare e il comando proposto viene inserito nel
-buffer Readline **senza essere eseguito automaticamente**.
+BashMind brings a low-latency GPT assistant directly into your Bash command line.
+Press a shortcut, describe what you want, and the proposed command is inserted into
+the Readline buffer **without being executed automatically**.
 
-> Stato: **alpha utilizzabile**. Il progetto è pensato per Linux e per macOS con Bash 4 o
-> successivo. Dentro tmux e byobu funziona senza plugin aggiuntivi.
+> Status: **usable alpha**. Linux and macOS with Bash 4 or later are supported. It works
+> inside tmux and byobu without any additional plugin.
 
-## In breve
+## At a glance
 
-| Scorciatoia | Azione |
+| Shortcut | Action |
 | --- | --- |
-| `Ctrl-G` | Genera un comando o completa la riga corrente |
-| `Alt-G` | Spiega la riga corrente |
-| `Ctrl-X Ctrl-G` | Corregge la riga oppure l'ultimo comando fallito |
+| `Ctrl-G` | Generate a command or complete the current line |
+| `Alt-G` | Explain the current line |
+| `Ctrl-X Ctrl-G` | Fix the current line or the last failed command |
 
-Esempio:
+Example:
 
 ```text
 $ <Ctrl-G>
-AI> mostra i cinque file più grandi modificati questa settimana
+AI> show the five largest files modified this week
 ```
 
-BashMind inserisce una proposta simile a questa:
+BashMind inserts a suggestion like:
 
 ```bash
 find . -type f -mtime -7 -printf '%s %p\n' | sort -nr | head -n 5
 ```
 
-A questo punto sei ancora dentro Readline: puoi modificare il comando, cancellarlo o premere
-`Invio` per eseguirlo.
+You are still inside Readline: edit the command, clear it, or press `Enter` to run it.
 
-## Caratteristiche
+## Features
 
-- daemon locale con socket Unix per mantenere pronto il client OpenAI e riusare le connessioni;
-- Responses API con output JSON strutturato;
-- modello predefinito `gpt-5.6-luna`, configurabile;
-- contesto limitato della sessione: directory, strumenti installati, Git, history ed exit status;
-- redazione locale di API key, token, password, credenziali URL e chiavi private;
-- classificazione locale del rischio per operazioni distruttive;
-- nessuna lettura del contenuto dei file e nessun invio dei valori delle variabili d'ambiente;
-- installazione e disinstallazione idempotenti;
-- test unitari, daemon, packaging, installer e test interattivi pseudo‑TTY.
+- local daemon over a Unix socket to keep the OpenAI client warm and reuse connections;
+- Responses API with structured JSON output;
+- default model `gpt-5-nano`, configurable;
+- bounded session context: directory, installed tools, Git, history and exit status;
+- local redaction of API keys, tokens, passwords, URL credentials and private keys;
+- local risk classification for destructive operations;
+- output validation: generated commands are hygiene-normalized, checked with `bash -n` for
+  valid syntax, and rejected when they try to inject a remote/destructive second command
+  (e.g. `curl | sh`, `eval`, decode-to-shell), before being inserted into the buffer;
+- no file content is read and no environment variable values are sent;
+- idempotent install and uninstall;
+- unit, daemon, packaging, installer and interactive pseudo-TTY tests.
 
-## Requisiti
+## Requirements
 
-- Bash **4.0 o successivo**;
-- Python **3.10 o successivo**;
-- Linux oppure macOS con socket Unix;
-- una chiave per la [OpenAI API](https://platform.openai.com/api-keys).
+- Bash **4.0 or later**;
+- Python **3.10 or later**;
+- Linux or macOS with Unix sockets;
+- an [OpenAI API](https://platform.openai.com/api-keys) key.
 
-L'abbonamento ChatGPT non include automaticamente il consumo delle API. Su macOS il Bash di
-sistema è spesso troppo vecchio; installa una versione recente, per esempio con Homebrew, e
-avviala come shell interattiva.
+A ChatGPT subscription does not automatically include API consumption. On macOS the
+system Bash is often too old; install a recent version, for example with Homebrew, and
+run it as your interactive shell.
 
-## Installazione
+## Installation
 
 ```bash
 git clone https://github.com/sheetstreetsound/bashmind.git
@@ -62,7 +64,7 @@ cd bashmind
 ./install.sh
 ```
 
-Poi configura la chiave nel tuo password manager o nella configurazione della shell:
+Then configure your key in your password manager or in your shell config:
 
 ```bash
 export OPENAI_API_KEY='...'
@@ -70,10 +72,10 @@ source ~/.bashrc
 bashmind doctor
 ```
 
-L'installer crea un ambiente virtuale in `~/.local/share/bashmind`, collega gli eseguibili in
-`~/.local/bin` e aggiunge un blocco delimitato a `~/.bashrc`.
+The installer creates a virtual environment in `~/.local/share/bashmind`, links the
+executables into `~/.local/bin` and appends a delimited block to `~/.bashrc`.
 
-### Installazione manuale con pip
+### Manual installation with pip
 
 ```bash
 python3 -m pip install --user .
@@ -81,30 +83,31 @@ bashmind install
 source ~/.bashrc
 ```
 
-## Uso
+## Usage
 
-### Generare un comando
+### Generate a command
 
-Da una riga vuota premi `Ctrl-G`:
-
-```text
-AI> trova quale processo sta usando la porta 8080
-```
-
-### Richiesta inline
-
-Scrivi una richiesta con il prefisso `??` e premi `Ctrl-G`:
+From an empty line press `Ctrl-G`:
 
 ```text
-?? mostra i branch Git già uniti
+AI> find which process is using port 8080
 ```
 
-### Completare una riga
+### Inline request
 
-Scrivi un comando parziale, premi `Ctrl-G` e poi premi semplicemente `Invio` alla richiesta
-`AI [...]`. BashMind usa la modalità `complete` e mantiene l'intenzione della riga corrente.
+Write a request prefixed with `??` and press `Ctrl-G`:
 
-### Correggere un errore
+```text
+?? show the already-merged Git branches
+```
+
+### Complete a line
+
+Type a partial command, press `Ctrl-G` and then simply press `Enter` at the
+`AI [...]` prompt. BashMind uses the `complete` mode and keeps the intent of the
+current line.
+
+### Fix an error
 
 ```text
 $ git chekout main
@@ -112,18 +115,18 @@ bash: ...
 $ <Ctrl-X Ctrl-G>
 ```
 
-La scorciatoia usa l'ultimo comando registrato e il suo exit status anche quando la riga è
-vuota. Il comando corretto viene soltanto inserito.
+The shortcut uses the last recorded command and its exit status even on an empty
+line. The corrected command is only inserted.
 
-### Spiegare un comando
+### Explain a command
 
-Scrivi o richiama un comando e premi `Alt-G`. La spiegazione appare sopra il prompt senza
-modificare la riga.
+Type or recall a command and press `Alt-G`. The explanation appears above the prompt
+without modifying the line.
 
 ## CLI
 
 ```bash
-bashmind suggest -q "mostra i processi che consumano più memoria"
+bashmind suggest -q "show the processes consuming the most memory"
 bashmind complete -q "find . -type"
 bashmind explain -c "find . -type f -mtime -7 -print"
 bashmind fix -c "git chekout main" --exit-code 1
@@ -132,27 +135,28 @@ bashmind daemon status
 bashmind config show
 ```
 
-Per ottenere metadati strutturati:
+For structured metadata:
 
 ```bash
-bashmind suggest -q "mostra lo stato Git" --json
+bashmind suggest -q "show the Git status" --json
 ```
 
-## Configurazione
+## Configuration
 
 ```bash
 bashmind config init
 bashmind config path
 ```
 
-Il file predefinito è `~/.config/bashmind/config.toml` e viene creato con permessi `0600`.
+The default file is `~/.config/bashmind/config.toml` and is created with `0600`
+permissions.
 
 ```toml
 [bashmind]
-model = "gpt-5.6-luna"
-reasoning_effort = "none"
+model = "gpt-5-nano"
+reasoning_effort = "minimal"
 timeout_seconds = 15.0
-max_output_tokens = 220
+max_output_tokens = 1024
 history_lines = 12
 directory_entries = 35
 include_history = true
@@ -162,84 +166,84 @@ daemon_enabled = true
 # api_base = "https://api.openai.com/v1"
 ```
 
-Variabili d'ambiente supportate:
+Supported environment variables:
 
-| Variabile | Significato |
+| Variable | Meaning |
 | --- | --- |
-| `OPENAI_API_KEY` | chiave API |
-| `OPENAI_BASE_URL` | endpoint OpenAI compatibile |
-| `BASHMIND_MODEL` | override temporaneo del modello |
-| `BASHMIND_REASONING_EFFORT` | `none`, `low`, `medium`, `high`, `xhigh`, `max` |
-| `BASHMIND_TIMEOUT` | timeout della richiesta |
-| `BASHMIND_DAEMON` | abilita o disabilita il daemon |
-| `BASHMIND_HISTORY_LINES` | numero di righe di history incluse |
+| `OPENAI_API_KEY` | API key |
+| `OPENAI_BASE_URL` | OpenAI-compatible endpoint |
+| `BASHMIND_MODEL` | temporary model override |
+| `BASHMIND_REASONING_EFFORT` | `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` |
+| `BASHMIND_TIMEOUT` | request timeout |
+| `BASHMIND_DAEMON` | enable or disable the daemon |
+| `BASHMIND_HISTORY_LINES` | number of history lines to include |
 
-Dopo una modifica alla configurazione, riavvia il daemon:
+After changing the configuration, restart the daemon:
 
 ```bash
 bashmind daemon stop
 ```
 
-Si riavvierà automaticamente alla richiesta successiva.
+It will restart automatically on the next request.
 
-## Come viene ridotta la latenza
+## How latency is reduced
 
 ```text
 Bash / Readline
       │ Ctrl-G
       ▼
-CLI leggera ── socket Unix ── daemon persistente ── OpenAI Responses API
+Light CLI ── Unix socket ── persistent daemon ── OpenAI Responses API
       │
-      └── contesto locale limitato e redatto
+      └── bounded, redacted local context
 ```
 
-Il daemon evita di importare Python e inizializzare il client a ogni pressione. Inoltre
-BashMind usa output molto corto, reasoning `none` per impostazione predefinita e una risposta
-JSON vincolata. La latenza totale dipende comunque dalla rete, dal modello, dal carico del
-servizio e dal piano API.
+The daemon avoids importing Python and initializing the client on every keypress. In
+addition, BashMind uses very short output, `none` reasoning by default, and a
+constrained JSON response. Total latency still depends on the network, the model, the
+service load, and your API plan.
 
-La Realtime API non è necessaria per questo flusso: il risultato deve essere una singola riga
-completa prima di poterla inserire in Readline. Rimane una possibile evoluzione per input
-vocale o streaming visivo.
+The Realtime API is not required for this flow: the result must be a single complete
+line before it can be inserted into Readline. It remains a possible evolution for
+voice input or visual streaming.
 
-## Privacy e sicurezza
+## Privacy and security
 
-Per impostazione predefinita possono essere inviati:
+By default the following may be sent:
 
-- la richiesta e la riga corrente;
-- il percorso della directory corrente e un elenco limitato di nomi;
-- branch, stato e nomi dei remote Git;
-- una porzione limitata della history;
-- exit status e strumenti disponibili.
+- the request and the current line;
+- the current directory path and a limited list of names;
+- the Git branch, status and remote names;
+- a bounded portion of the history;
+- exit status and available tools.
 
-Non vengono inviati contenuti dei file né valori delle variabili d'ambiente. Prima della
-richiesta, BashMind rimuove pattern comuni di segreti. La redazione è una difesa euristica,
-non una garanzia assoluta: disabilita history o directory listing quando lavori con dati
-sensibili.
+File contents and environment variable values are never sent. Before the request,
+BashMind strips common secret patterns. Redaction is a heuristic defense, not an
+absolute guarantee: disable history or directory listing when working with sensitive
+data.
 
-Comandi con pattern come `sudo`, `rm -rf`, `mkfs`, `curl | sh`, `git reset --hard`,
-`kubectl delete` o `terraform destroy` ricevono un avviso locale. Questa classificazione non
-è un sandbox e può produrre falsi positivi o falsi negativi.
+Commands with patterns such as `sudo`, `rm -rf`, `mkfs`, `curl | sh`,
+`git reset --hard`, `kubectl delete` or `terraform destroy` receive a local warning.
+This classification is not a sandbox and can produce false positives or negatives.
 
-Consulta [SECURITY.md](SECURITY.md) per il modello di sicurezza completo.
+See [SECURITY.md](SECURITY.md) for the full security model.
 
-## tmux e byobu
+## tmux and byobu
 
-Non serve un plugin dedicato. BashMind si integra con Readline, quindi continua a funzionare
-all'interno di tmux e byobu. Se `Ctrl-G` è già intercettato dalla configurazione del
-multiplexer, cambia il binding generato da `bashmind init bash` oppure libera la combinazione.
+No dedicated plugin is needed. BashMind integrates with Readline, so it keeps working
+inside tmux and byobu. If `Ctrl-G` is already captured by your multiplexer config,
+change the binding generated by `bashmind init bash` or free that combination.
 
-## Risoluzione dei problemi
+## Troubleshooting
 
 ### `bashmind: command not found`
 
-Aggiungi `~/.local/bin` al `PATH`:
+Add `~/.local/bin` to your `PATH`:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-### La scorciatoia non risponde
+### The shortcut does not respond
 
 ```bash
 bash --version
@@ -247,9 +251,9 @@ bind -X | grep bashmind
 bashmind doctor
 ```
 
-Controlla che la shell corrente sia Bash 4+ e che `~/.bashrc` venga realmente caricato.
+Check that your current shell is Bash 4+ and that `~/.bashrc` is actually loaded.
 
-### Il daemon non parte
+### The daemon does not start
 
 ```bash
 bashmind daemon stop
@@ -257,28 +261,28 @@ bashmind daemon start
 cat ~/.cache/bashmind/bashmind.log
 ```
 
-Quando `XDG_RUNTIME_DIR` è disponibile, socket, PID e log vengono creati lì invece che nella
-cache utente.
+When `XDG_RUNTIME_DIR` is available, the socket, PID and log are created there instead
+of in the user cache.
 
-### Il modello non esiste per il mio account
+### The model does not exist for my account
 
-Scegli un modello disponibile:
+Choose an available model:
 
 ```bash
-BASHMIND_MODEL='gpt-5.6-terra' bashmind suggest -q "pwd"
+BASHMIND_MODEL='gpt-4o-mini' bashmind suggest -q "pwd"
 ```
 
-oppure modifica `config.toml`.
+or edit `config.toml`.
 
-## Disinstallazione
+## Uninstall
 
 ```bash
 ./uninstall.sh
 ```
 
-La configurazione in `~/.config/bashmind` viene conservata intenzionalmente.
+The configuration in `~/.config/bashmind` is intentionally kept.
 
-## Sviluppo
+## Development
 
 ```bash
 python3 -m venv .venv
@@ -287,41 +291,41 @@ python -m pip install -e '.[dev]'
 make check
 ```
 
-Target principali:
+Main targets:
 
 ```bash
-make test          # unit e pseudo-TTY
-make check         # test, compileall e sintassi Bash
-make package       # crea il wheel
-make smoke-install # installazione/disinstallazione in HOME temporanea
+make test          # unit and pseudo-TTY tests
+make check         # tests, compileall and Bash syntax
+make package       # build the wheel
+make smoke-install # install/uninstall in a temporary HOME
 ```
 
-I test non fanno richieste reali all'API. Il test pseudo‑TTY verifica esplicitamente che il
-comando sia inserito ma non eseguito e che la correzione recuperi comando ed exit status
-corretti.
+The tests make no real API requests. The pseudo-TTY test explicitly verifies that the
+command is inserted but not executed, and that the fix recovers the correct command
+and exit status.
 
-## Limiti attuali
+## Current limitations
 
-- solo Bash/Readline;
-- niente cattura automatica completa di `stderr`;
-- nessuna ricerca semantica persistente nella history;
-- redazione e classificazione del rischio euristiche;
-- nessuna garanzia che il comando generato sia corretto o sicuro.
+- Bash/Readline only;
+- no full automatic capture of `stderr`;
+- no persistent semantic history search;
+- redaction and risk classification are heuristic;
+- no guarantee that the generated command is correct or safe.
 
 ## Roadmap
 
-- cattura opzionale e limitata dell'ultimo `stderr`;
-- ricerca semantica locale nella history;
-- suggerimenti ghost text non bloccanti;
-- adapter Zsh e Fish;
-- policy configurabili per bloccare categorie di comandi;
-- benchmark di latenza con diversi modelli.
+- optional, bounded capture of the last `stderr`;
+- local semantic history search;
+- non-blocking ghost text suggestions;
+- Zsh and Fish adapters;
+- configurable policies to block command categories;
+- latency benchmarks across different models.
 
-## Contribuire
+## Contributing
 
-Leggi [CONTRIBUTING.md](CONTRIBUTING.md). Bug e proposte dovrebbero includere versione di
-Bash, sistema operativo, versione Python e output redatto di `bashmind doctor`.
+Read [CONTRIBUTING.md](CONTRIBUTING.md). Bugs and suggestions should include the Bash
+version, operating system, Python version, and a redacted `bashmind doctor` output.
 
-## Licenza
+## License
 
 [MIT](LICENSE)
