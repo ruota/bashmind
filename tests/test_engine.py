@@ -1,6 +1,6 @@
 import unittest
 
-from bashmind.engine import Engine
+from bashmind.engine import Engine, _clean_model_text
 
 
 class EngineParseTests(unittest.TestCase):
@@ -15,6 +15,9 @@ class EngineParseTests(unittest.TestCase):
     def test_reject_text(self):
         with self.assertRaises(ValueError):
             Engine._parse_json("use ls")
+
+    def test_control_characters_are_removed(self):
+        self.assertEqual(_clean_model_text("echo\x1b[31m bad\x00", 100), "echo[31m bad")
 
 
 if __name__ == "__main__":

@@ -12,9 +12,12 @@ class RiskTests(unittest.TestCase):
 
     def test_high(self):
         self.assertEqual(assess("sudo apt install jq").level, "high")
+        self.assertEqual(assess("rm -r -f /tmp/cache").level, "high")
 
-    def test_critical(self):
-        self.assertEqual(assess("rm -rf /").level, "critical")
+    def test_critical_combined_split_and_long_flags(self):
+        for command in ("rm -rf /", "rm -r -f /", "rm --recursive --force /"):
+            with self.subTest(command=command):
+                self.assertEqual(assess(command).level, "critical")
 
 
 if __name__ == "__main__":
