@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "BashMind contributors" }]
 dependencies = [
-  "openai>=2.0.0,<3",
+  "openai>=2.0.0,<4",
   "tomli>=2.0.1; python_version < '3.11'",
 ]
 keywords = ["bash", "terminal", "shell", "openai", "ai", "readline"]
